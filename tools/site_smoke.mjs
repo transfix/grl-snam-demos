@@ -5,7 +5,7 @@
 //
 //   node site_smoke.mjs --site DIR --chrome PATH [--learn-expect REGEX] [--scrub-expect REGEX]
 //                       [--scrub-austin-expect REGEX] [--coph-expect REGEX]
-//                       [--shots DIR] [--external] [--keep]
+//                       [--coph-native-expect REGEX] [--shots DIR] [--external] [--keep]
 //   node site_smoke.mjs --site DIR --serve PORT    (serve it only, to look at it in a browser)
 //
 // Cases:
@@ -33,6 +33,9 @@
 //   coph       when the site has coph/live/: the same for the CoPH page (grl-snam ariadne coph
 //              playing back the run files baked when the site was built; it opens on the
 //              crossing's walkthrough), with --coph-expect. --shots: coph-live.png.
+//   coph-native  when the site has coph/native/: the same for the CoPH page's native arm
+//              (libcvc's crossing demo computed in the page on pycvc's NavCophFleet), with
+//              --coph-native-expect. --shots: coph-native.png.
 //
 // Chrome is driven over the DevTools protocol (Node 22's fetch and WebSocket, no other
 // dependency). Exit status 0 when every case passes.
@@ -53,6 +56,7 @@ const LEARN_EXPECT = opt('--learn-expect') ? new RegExp(opt('--learn-expect')) :
 const SCRUB_EXPECT = opt('--scrub-expect') ? new RegExp(opt('--scrub-expect')) : null;
 const AUSTIN_EXPECT = opt('--scrub-austin-expect') ? new RegExp(opt('--scrub-austin-expect')) : null;
 const COPH_EXPECT = opt('--coph-expect') ? new RegExp(opt('--coph-expect')) : null;
+const NATIVE_EXPECT = opt('--coph-native-expect') ? new RegExp(opt('--coph-native-expect')) : null;
 const EXTERNAL = argv.includes('--external');
 // --serve PORT: serve the site as the checks see it (http://127.0.0.1:PORT/grl-snam-demos/) and
 // run nothing, to look at it in a browser.
@@ -60,7 +64,7 @@ const SERVE = opt('--serve');
 if (!SITE || !(CHROME || SERVE) || !fs.existsSync(path.join(SITE, 'index.html'))) {
   console.error('usage: site_smoke.mjs --site DIR --chrome PATH [--learn-expect REGEX] ' +
                 '[--scrub-expect REGEX] [--scrub-austin-expect REGEX] [--coph-expect REGEX] ' +
-                '[--shots DIR] ' +
+                '[--coph-native-expect REGEX] [--shots DIR] ' +
                 '[--external] [--keep]\n' +
                 '       site_smoke.mjs --site DIR --serve PORT');
   process.exit(2);
@@ -70,6 +74,7 @@ const HAS_LEARN = fs.existsSync(path.join(SITE, 'learn', 'index.html'));
 const HAS_SCRUB = fs.existsSync(path.join(SITE, 'scrub', 'index.html'));
 const HAS_AUSTIN = fs.existsSync(path.join(SITE, 'scrub-austin', 'index.html'));
 const HAS_COPH = fs.existsSync(path.join(SITE, 'coph', 'live', 'index.html'));
+const HAS_NATIVE = fs.existsSync(path.join(SITE, 'coph', 'native', 'index.html'));
 // How long a port's page may take to run, as GRL-SNAM's pages/smoke.mjs allows: on a CI runner's
 // software GL a page opened right after another heavy one has taken over 4 minutes to run its
 // first script (the CoPH page after scrub-austin: 277 s and 302 s; 3 s for its Python to start).
@@ -320,7 +325,7 @@ for (const d of fs.readdirSync(path.join(SITE, 'archive', '2026-08')).filter(d =
   await page.close();
 }
 
-// A port's ariglx-web page (learn/, scrub/, scrub-austin/, coph/live/): it runs its document (window.ariadneWeb's state is
+// A port's ariglx-web page (learn/, scrub/, scrub-austin/, coph/live/, coph/native/): it runs its document (window.ariadneWeb's state is
 // running, no traceback), with no CSP violation and, with an expect REGEX, a line it printed matches.
 async function checkPort(dir, expect, title) {
   const page = await openPage(ROOT + dir + '/');
@@ -369,6 +374,10 @@ if (HAS_SCRUB) await checkPort('scrub', SCRUB_EXPECT, 'scrub: the ariglx-web pag
 if (HAS_COPH) {
   await checkPort('coph/live', COPH_EXPECT,
                   'coph: the ariglx-web page runs grl-snam ariadne coph on its run files');
+}
+if (HAS_NATIVE) {
+  await checkPort('coph/native', NATIVE_EXPECT,
+                  "coph-native: the ariglx-web page computes libcvc's crossing demo");
 }
 if (HAS_AUSTIN) {
   await checkPort('scrub-austin', AUSTIN_EXPECT,
