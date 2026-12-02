@@ -26,18 +26,22 @@ name: pages
 #      archive (archive/2026-08, as published), redirects from the archive pages' old URLs, the
 #      libcvc nav demos' thumbnails, learn/, scrub/, scrub-austin/ and the CoPH page, coph/live/
 #      (GRL-SNAM's `pages/assemble.py --coph-only`: `grl-snam ariadne coph` playing back each
-#      demo's run file, baked here by the closure from the vendored demos' cached episodes).
+#      demo's run file, baked here by the closure from the vendored demos' cached episodes), with
+#      its native arm beside it, coph/native/ (`--coph-native-only`: libcvc's own crossing demo,
+#      from the libcvc checkout, computed in the page on pycvc's NavCophFleet, libcvc's C++ CoPH,
+#      with no torch and nothing baked; the poster links to it only when it is there).
 #   5. Headless Chrome loads it as Pages serves it: tools/site_smoke.mjs (every link and file, the
 #      landing page under a strict CSP, the archive and its redirects, learn/ and scrub/ running),
 #      then GRL-SNAM's own pages/smoke.mjs (learn starts, runs its frames and makes learn-report's
-#      claims in the page; scrub starts and shows a checkpoint of the runs deployed here). Node,
+#      claims in the page; scrub starts and shows a checkpoint of the runs deployed here; the CoPH
+#      page plays each demo, and its native arm computes the crossing, packets and all). Node,
 #      Chromium and Python come from cvcpkg's catalog.
 #   6. Pushes to main, the nightly run and Run workflow deploy it; pull requests stop after the
 #      checks and upload the screenshots.
 #
-# PUBLISH_LEARN, PUBLISH_SCRUB, PUBLISH_SCRUB_AUSTIN and PUBLISH_COPH say whether the deployed site
-# has learn/, scrub/, scrub-austin/ and coph/live/. The pages show the learning check's results, so they go public only on
-# Joe's word (all three given); a page not published is still built and checked on every run. While GRL-SNAM has no pages/ scripts at
+# PUBLISH_LEARN, PUBLISH_SCRUB, PUBLISH_SCRUB_AUSTIN, PUBLISH_COPH and PUBLISH_COPH_NATIVE say whether the deployed site
+# has learn/, scrub/, scrub-austin/, coph/live/ and coph/native/. The pages show the learning check's results, so they go public only on
+# Joe's word (each given); a page not published is still built and checked on every run. While GRL-SNAM has no pages/ scripts at
 # GRL_SNAM_REF, the run builds the landing page and the archive alone, with a warning.
 #
 # Requires Settings -> Pages -> Source = "GitHub Actions".
@@ -65,7 +69,10 @@ env:
   # builds libcvc's generated world again with its own generator. 4.0.7: Ariadne's chart: widget
   # (libcvc#1169, 3.7.14+), so learn and scrub draw charts, and arigl-web fetches a download that
   # broke off again past the browser's cache (libcvc#1505: Firefox's "Error in input stream").
-  LIBCVC_REF: v4.0.7
+  # 4.0.10: pycvc's CoPH bindings (NavCophFleet) and the crossing demo, examples/ariadne/python/
+  # coph.py and coph.ari (libcvc#1519), which coph/native/ runs; GRL-SNAM's own pages run on
+  # v4.0.10 (CVC-Lab/GRL-SNAM#213).
+  LIBCVC_REF: v4.0.10
   # The histories the learn page shows, paths in the GRL-SNAM checkout (.jsonl or .jsonl.gz; their
   # basenames differ, since learn labels each run by its file stem). Empty: assemble.py's default,
   # the learning check's five retrain seeds (docs/learning-validation/retrain/seed*.history.jsonl.gz).
@@ -81,6 +88,9 @@ env:
   # back its run files in the page (Joe, 2026-11-24: "lets do both routes, A for now", the poster
   # having said the live demo would follow).
   PUBLISH_COPH: 'yes'
+  # 'yes' puts coph/native/ on the deployed site, inside the CoPH poster beside coph/live/: the
+  # crossing computed in the page on libcvc's C++ CoPH (Joe, 2026-12-01: "Yes, publish it").
+  PUBLISH_COPH_NATIVE: 'yes'
 
 jobs:
   build:
@@ -134,6 +144,11 @@ jobs:
             coph=true
           fi
           echo "coph=$coph" >> "$GITHUB_OUTPUT"
+          native=false
+          if [ "$learn" = true ] && grep -q -- '--coph-native-only' upstream/grl-snam/pages/assemble.py; then
+            native=true
+          fi
+          echo "native=$native" >> "$GITHUB_OUTPUT"
           git -C upstream/grl-snam log -1 --format='GRL-SNAM %h %s'
           git -C upstream/libcvc log -1 --format='libcvc %h %s'
 
@@ -273,6 +288,13 @@ jobs:
               --coph-cache coph-runs
             pages+=(--coph "$RUNNER_TEMP/coph")
           fi
+          if [ "${{ steps.src.outputs.native }}" = true ]; then
+            # The CoPH page's native arm: libcvc's crossing demo (coph.py, coph.ari) from the
+            # libcvc checkout ariglx-web is built from, computed in the page; nothing is baked.
+            "$PYTHON" upstream/grl-snam/pages/assemble.py --host ariglx-web/share/ariglx-web \
+              --coph-native-only --coph-native upstream/libcvc --out "$RUNNER_TEMP/coph-native"
+            pages+=(--coph-native "$RUNNER_TEMP/coph-native")
+          fi
           bash tools/assemble.sh --out _site_full --grl-snam upstream/grl-snam \
             --libcvc upstream/libcvc "${pages[@]}"
           python3 -c "import json; b = json.load(open('_site_full/build.json')); print({k: v for k, v in b.items() if k not in ('learn', 'scrub')})"
@@ -283,7 +305,8 @@ jobs:
           "$NODE" tools/site_smoke.mjs --site _site_full --chrome "$CHROME" --shots shots --external \
             --learn-expect '^grl-snam: learn: running' --scrub-expect '^grl-snam: scrub: running' \
             --scrub-austin-expect '^grl-snam: scrub: running' \
-            --coph-expect '^grl-snam: coph: running'
+            --coph-expect '^grl-snam: coph: running' \
+            --coph-native-expect '^grl-snam: coph-native: running'
 
       - name: Run GRL-SNAM's learn and scrub checks on it
         if: steps.src.outputs.learn == 'true'
@@ -296,6 +319,9 @@ jobs:
           coph=()
           # The CoPH page, each demo in turn (?demo=crossing, ?demo=hazard).
           if [ -d _site_full/coph/live ]; then coph=(--coph coph/live/); fi
+          # Its native arm: the crossing must be computed in the page, the time moving on and
+          # packets sent.
+          if [ -d _site_full/coph/native ]; then coph+=(--coph-native coph/native/); fi
           "$NODE" upstream/grl-snam/pages/smoke.mjs --site _site_full --chrome "$CHROME" \
             --base /grl-snam-demos/ --learn learn/ "${coph[@]}" --no-landing --shots shots/grl-snam
           scrub=()
@@ -327,6 +353,13 @@ jobs:
           if [ -d _site_full/coph/live ]; then
             if [ "$PUBLISH_COPH" = yes ]; then pub+=(--coph "$RUNNER_TEMP/coph"); else held=1; fi
           fi
+          if [ -d _site_full/coph/native ]; then
+            if [ "$PUBLISH_COPH_NATIVE" = yes ]; then
+              pub+=(--coph-native "$RUNNER_TEMP/coph-native")
+            else
+              held=1
+            fi
+          fi
           if [ "$held" = 0 ]; then
             mv _site_full _site
           else
@@ -345,6 +378,7 @@ jobs:
             echo "- scrub/ built: ${{ steps.src.outputs.scrub }}; published: $([ -d _site/scrub ] && echo yes || echo no)"
             echo "- scrub-austin/ built: ${{ steps.src.outputs.austin }}; published: $([ -d _site/scrub-austin ] && echo yes || echo no)"
             echo "- coph/live/ built: ${{ steps.src.outputs.coph }}; published: $([ -d _site/coph/live ] && echo yes || echo no)"
+            echo "- coph/native/ built: ${{ steps.src.outputs.native }}; published: $([ -d _site/coph/native ] && echo yes || echo no)"
             echo "- size: $(du -sh _site | cut -f1)"
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -397,6 +431,9 @@ jobs:
               fi
               if curl -fsSI "${URL}coph/live/ariglx.wasm" >/dev/null 2>&1; then
                 echo "coph/live/ is live"
+              fi
+              if curl -fsSI "${URL}coph/native/ariglx.wasm" >/dev/null 2>&1; then
+                echo "coph/native/ is live"
               fi
               exit 0
             fi

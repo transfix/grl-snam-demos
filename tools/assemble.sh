@@ -2,7 +2,7 @@
 # tools/assemble.sh — the site as Pages serves it, in one directory:
 #
 #   tools/assemble.sh --out DIR --grl-snam SRC --libcvc SRC [--learn DIR] [--scrub DIR]
-#                     [--scrub-austin DIR] [--coph DIR]
+#                     [--scrub-austin DIR] [--coph DIR] [--coph-native DIR]
 #
 #   /                 site/ (the landing page), its provenance filled in from the two checkouts
 #   /archive/2026-08/ the August site, as published on 2026-08-14 (archive/2026-08, unchanged)
@@ -21,6 +21,11 @@
 #   /coph/live/       --coph: the CoPH page GRL-SNAM's pages/assemble.py --coph-only wrote
 #                     (`grl-snam ariadne coph` playing back each demo's run file, baked when the
 #                     site is built). Without it, the poster's and the card's links to it are cut.
+#   /coph/native/     --coph-native: the CoPH page's native arm GRL-SNAM's pages/assemble.py
+#                     --coph-native-only wrote (libcvc's crossing demo computed in the page on
+#                     pycvc's NavCophFleet: no torch, nothing baked). The poster links to it only
+#                     with it: its coph-native marker line becomes GRL-SNAM's
+#                     pages/coph_native_link.html. Without it, the card's link to it is cut.
 #   /build.json       which commits the site was built from
 #
 # --grl-snam is a CVC-Lab/GRL-SNAM checkout, --libcvc a transfix/libcvc checkout (the pinned tag).
@@ -28,10 +33,10 @@ set -euo pipefail
 
 usage() {
   echo "usage: assemble.sh --out DIR --grl-snam SRC --libcvc SRC [--learn DIR] [--scrub DIR]" \
-       "[--scrub-austin DIR] [--coph DIR]" >&2
+       "[--scrub-austin DIR] [--coph DIR] [--coph-native DIR]" >&2
   exit 2
 }
-OUT= GRL= LIBCVC= LEARN= SCRUB= AUSTIN= COPH=
+OUT= GRL= LIBCVC= LEARN= SCRUB= AUSTIN= COPH= NATIVE=
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --out) OUT="$2"; shift 2 ;;
@@ -41,6 +46,7 @@ while [[ $# -gt 0 ]]; do
     --scrub) SCRUB="$2"; shift 2 ;;
     --scrub-austin) AUSTIN="$2"; shift 2 ;;
     --coph) COPH="$2"; shift 2 ;;
+    --coph-native) NATIVE="$2"; shift 2 ;;
     *) usage ;;
   esac
 done
@@ -50,6 +56,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 [[ -z "$SCRUB" || -f "$SCRUB/index.html" ]] || { echo "assemble: $SCRUB has no index.html" >&2; exit 1; }
 [[ -z "$AUSTIN" || -f "$AUSTIN/index.html" ]] || { echo "assemble: $AUSTIN has no index.html" >&2; exit 1; }
 [[ -z "$COPH" || -f "$COPH/index.html" ]] || { echo "assemble: $COPH has no index.html" >&2; exit 1; }
+[[ -z "$NATIVE" || -f "$NATIVE/index.html" ]] || { echo "assemble: $NATIVE has no index.html" >&2; exit 1; }
 
 rm -rf "$OUT"
 mkdir -p "$OUT/img"
@@ -116,6 +123,23 @@ else
   fi
   sed -i '/<!-- coph-live:begin -->/,/<!-- coph-live:end -->/d' "$OUT/index.html"
 fi
+# The CoPH page's native arm goes inside the poster too, beside live/. The poster as GRL-SNAM
+# commits it has no link to it, only a marker line, which becomes GRL-SNAM's link snippet when the
+# arm is here; without it, the card's link (between its coph-native marks) goes.
+if [[ -n "$NATIVE" ]]; then
+  [[ -f "$OUT/coph/index.html" ]] ||
+    { echo "assemble: --coph-native, but $GRL has no CoPH poster to put it in" >&2; exit 1; }
+  link="$GRL/pages/coph_native_link.html"
+  [[ -f "$link" ]] || { echo "assemble: --coph-native, but $GRL has no $link" >&2; exit 1; }
+  marks="$(grep -c '^[[:space:]]*<!-- coph-native:' "$OUT/coph/index.html" || true)"
+  [[ "$marks" == 1 ]] ||
+    { echo "assemble: the CoPH poster has $marks coph-native marker lines, not one" >&2; exit 1; }
+  cp -R "$NATIVE" "$OUT/coph/native"
+  # r queues the snippet for the end of the line's cycle, and d drops the marker line itself.
+  sed -i -e "/^[[:space:]]*<!-- coph-native:/{r $link" -e 'd}' "$OUT/coph/index.html"
+else
+  sed -i '/<!-- coph-native:begin -->/,/<!-- coph-native:end -->/d' "$OUT/index.html"
+fi
 
 grl_sha="$(git -C "$GRL" rev-parse HEAD)"
 libcvc_sha="$(git -C "$LIBCVC" rev-parse HEAD)"
@@ -153,4 +177,5 @@ cat > "$OUT/build.json" <<EOF
 EOF
 touch "$OUT/.nojekyll"
 echo "assemble: $OUT ($(du -sh "$OUT" | cut -f1)); learn page: ${LEARN:-none}; scrub page:" \
-     "${SCRUB:-none}; Austin scrub page: ${AUSTIN:-none}"
+     "${SCRUB:-none}; Austin scrub page: ${AUSTIN:-none}; CoPH page: ${COPH:-none}; its native" \
+     "arm: ${NATIVE:-none}"
