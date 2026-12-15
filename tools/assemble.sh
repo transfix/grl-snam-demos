@@ -7,7 +7,8 @@
 #   /                 site/ (the landing page), its provenance filled in from the two checkouts
 #   /archive/2026-08/ the August site, as published on 2026-08-14 (archive/2026-08, unchanged)
 #   /2026-0*/         a redirect for each August demo page, so its old URL still works
-#   /img/             the libcvc nav demos' thumbnails, from the libcvc checkout's gallery
+#   /img/             the landing page's thumbnails, site/img/ (the libcvc nav demos' from libcvc
+#                     v4.0.10's gallery: libcvc#1568 retired those programs and their images)
 #   /learn/           --learn: the learn page GRL-SNAM's pages/ scripts assembled (ariglx-web, its
 #                     ariadne.config.json and every preload). Without it the landing page's learn
 #                     card is left out, so the site has no link to a page it does not have.
@@ -80,11 +81,6 @@ for d in "$HERE"/archive/2026-08/20*/; do
 <body><p>This page is now in the archive: <a href="../archive/2026-08/$name/">archive/2026-08/$name/</a>.</p></body>
 </html>
 EOF
-done
-
-# The nav demos' thumbnails, from libcvc's own gallery.
-for f in nav_city_swarm.jpg nav_fog_ghost.jpg; do
-  cp "$LIBCVC/examples/web/gallery-assets/img/$f" "$OUT/img/$f"
 done
 
 if [[ -n "$LEARN" ]]; then
