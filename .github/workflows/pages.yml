@@ -70,9 +70,11 @@ env:
   # (libcvc#1169, 3.7.14+), so learn and scrub draw charts, and arigl-web fetches a download that
   # broke off again past the browser's cache (libcvc#1505: Firefox's "Error in input stream").
   # 4.0.10: pycvc's CoPH bindings (NavCophFleet) and the crossing demo, examples/ariadne/python/
-  # coph.py and coph.ari (libcvc#1519), which coph/native/ runs; GRL-SNAM's own pages run on
-  # v4.0.10 (CVC-Lab/GRL-SNAM#213).
-  LIBCVC_REF: v4.0.10
+  # coph.py and coph.ari (libcvc#1519), which coph/native/ runs. 4.0.18:
+  # pycvc_gl.cars.HostCars(scale=) (libcvc#1900), world vehicles at the policy's nav scale, which
+  # GRL-SNAM's scrub deploy needs once its ports leave pycvc_gl.cars.Cars (CVC-Lab/GRL-SNAM#245).
+  # GRL-SNAM's own pages move to v4.0.18 with it.
+  LIBCVC_REF: v4.0.18
   # The histories the learn page shows, paths in the GRL-SNAM checkout (.jsonl or .jsonl.gz; their
   # basenames differ, since learn labels each run by its file stem). Empty: assemble.py's default,
   # the learning check's five retrain seeds (docs/learning-validation/retrain/seed*.history.jsonl.gz).
