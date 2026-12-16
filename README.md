@@ -16,7 +16,7 @@ and deployed as a Pages artifact: nothing built is committed here.
 | `/coph/native/` | GRL-SNAM's `pages/assemble.py --coph-native-only`: libcvc's crossing demo (`examples/ariadne/python/coph.py` and `coph.ari`, from the libcvc checkout) on `ariglx-web`, computed in the page on pycvc's `NavCophFleet`, libcvc's C++ CoPH: no torch and nothing baked. The poster links to it only when it is there (its `coph-native` marker line becomes GRL-SNAM's `pages/coph_native_link.html`); without it, the card's link is cut |
 | `/archive/2026-08/` | [`archive/2026-08/`](archive/2026-08/): the July to August 2026 deliverables, as published on 2026-08-14 |
 | `/2026-0*/` | redirects from the archive pages' old URLs |
-| `/img/` | the libcvc nav demos' thumbnails (from libcvc's gallery, and `site/img/`) |
+| `/img/` | the landing page's thumbnails, [`site/img/`](site/img/) (the libcvc nav demos' from libcvc v4.0.10's gallery) |
 | `/build.json` | the commits the site was built from |
 
 ## How it is built
