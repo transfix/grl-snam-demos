@@ -73,8 +73,11 @@ env:
   # coph.py and coph.ari (libcvc#1519), which coph/native/ runs. 4.0.18:
   # pycvc_gl.cars.HostCars(scale=) (libcvc#1900), world vehicles at the policy's nav scale, which
   # GRL-SNAM's scrub deploy needs once its ports leave pycvc_gl.cars.Cars (CVC-Lab/GRL-SNAM#245).
-  # GRL-SNAM's own pages move to v4.0.18 with it.
-  LIBCVC_REF: v4.0.18
+  # 4.0.21: from 4.0.20 a malformed let, such as (let ((1 2)) 3), raises a TypeError, where 4.0.19
+  # and earlier crash the process evaluating it (libcvc#1929); everything moves to 4.0.20 or later
+  # (Joe, 2026-12-19), and 4.0.21 is the newest release. GRL-SNAM's own pages move to v4.0.21 with
+  # it (CVC-Lab/GRL-SNAM#259).
+  LIBCVC_REF: v4.0.21
   # The histories the learn page shows, paths in the GRL-SNAM checkout (.jsonl or .jsonl.gz; their
   # basenames differ, since learn labels each run by its file stem). Empty: assemble.py's default,
   # the learning check's five retrain seeds (docs/learning-validation/retrain/seed*.history.jsonl.gz).
